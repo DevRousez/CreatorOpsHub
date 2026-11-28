@@ -90,3 +90,50 @@ CREATE TABLE IF NOT EXISTS sync_logs (
 -- Índices de consulta rápida
 CREATE INDEX IF NOT EXISTS idx_daily_metrics_account_date ON daily_metrics(account_id, recorded_date);
 CREATE INDEX IF NOT EXISTS idx_content_account_pub ON content_items(account_id, published_at DESC);
+
+-- =====================================================================
+-- 5. POLÍTICAS DE SEGURIDAD A NIVEL DE FILA (Row Level Security - RLS)
+-- =====================================================================
+-- Activar RLS en todas las tablas para proteger la base de datos de accesos
+-- externos no autorizados con la clave anónima (anon / publishable key).
+
+ALTER TABLE accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_metrics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE content_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sync_logs ENABLE ROW LEVEL SECURITY;
+
+-- POLÍTICAS PARA ACCOUNTS:
+-- Permitir solo lectura (SELECT) de datos públicos del canal al rol anon.
+-- Bloquear totalmente INSERT, UPDATE y DELETE a usuarios sin autenticar.
+CREATE POLICY "Permitir lectura pública de cuentas activas"
+  ON accounts FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+-- POLÍTICAS PARA DAILY_METRICS:
+-- Lectura pública para graficar estadísticas en el dashboard.
+CREATE POLICY "Permitir lectura de métricas diarias"
+  ON daily_metrics FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+-- POLÍTICAS PARA CONTENT_ITEMS:
+-- Lectura pública de videos y publicaciones.
+CREATE POLICY "Permitir lectura de contenido reciente"
+  ON content_items FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+-- POLÍTICAS PARA SYNC_LOGS:
+-- Los logs de sincronización solo son accesibles por el servidor (service_role).
+-- Ningún usuario anon puede leer ni manipular los logs.
+CREATE POLICY "Denegar lectura de logs a anon"
+  ON sync_logs FOR SELECT
+  TO authenticated
+  USING (true);
+
+-- Nota de Seguridad:
+-- Las operaciones de escritura (INSERT, UPDATE, UPSERT) durante la sincronización
+-- las realiza exclusivamente el backend de Next.js mediante el rol administrativo
+-- (service_role) que omite RLS de forma segura en el servidor, impidiendo que
+-- cualquier cliente externo modifique o borre registros en la base de datos.

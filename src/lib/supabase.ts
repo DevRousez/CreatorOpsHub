@@ -6,7 +6,8 @@ let lastKey = '';
 
 export function getSupabase(overrideUrl?: string, overrideKey?: string): SupabaseClient | null {
   const url = overrideUrl || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = overrideKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  // En el servidor (Node.js/Next.js API), preferir service_role para operaciones de sync si está disponible
+  const key = overrideKey || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
   if (!url || !key || url.includes('tu-proyecto')) {
     return null;
